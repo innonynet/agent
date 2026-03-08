@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Conductor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap');
+
+:root {
+  --bg: #0a0a0f;
+  --bg2: #0f0f1a;
+  --bg3: #151525;
+  --border: #1e1e35;
+  --accent: #6c63ff;
+  --accent2: #ff6584;
+  --accent3: #43e97b;
+  --warn: #f7971e;
+  --text: #e8e8f0;
+  --muted: #5a5a7a;
+  --done: #43e97b;
+  --improve: #f7971e;
+  --redesign: #ff6584;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'JetBrains Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(10,10,15,0.92);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 32px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: all 0.3s;
+}
+.status-dot.running {
+  background: var(--accent3);
+  box-shadow: 0 0 12px var(--accent3);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.icon-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.auth-indicator {
+  font-size: 0.6rem;
+  padding: 3px 8px;
+  border-radius: 3px;
+  letter-spacing: 0.08em;
+}
+.auth-on  { background: rgba(67,233,123,0.12); color: var(--accent3); }
+.auth-off { background: rgba(90,90,122,0.2);   color: var(--muted); }
+
+.layout {
+  display: grid;
+  grid-template-columns: 320px 1fr 320px;
+  grid-template-rows: auto 1fr;
+  height: calc(100vh - 57px);
+  position: relative;
+}
+
+.panel {
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.panel:last-child {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+
+.panel-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.65rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg2);
+  z-index: 10;
+}
+
+.session-item {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.15s;
+  position: relative;
+}
+.session-item:hover { background: var(--bg3); }
+.session-item.active { background: rgba(108,99,255,0.1); }
+.session-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 2px;
+  background: var(--accent);
+}
+
+.session-id   { font-size: 0.7rem; color: var(--accent); margin-bottom: 4px; }
+.session-meta { font-size: 0.65rem; color: var(--muted); display: flex; gap: 12px; }
+.session-status {
+  font-size: 0.6rem;
+  padding: 2px 6px;
+  border-radius: 3px;
+  margin-top: 6px;
+  display: inline-block;
+}
+.session-status.running  { background: rgba(67,233,123,0.15);  color: var(--accent3); }
+.session-status.done     { background: rgba(108,99,255,0.15);  color: var(--accent); }
+.session-status.error    { background: rgba(255,101,132,0.15); color: var(--accent2); }
+.session-status.stopped  { background: rgba(247,151,30,0.15);  color: var(--warn); }
+
+.score-mini { display: flex; gap: 2px; margin-top: 6px; }
+.score-pip  { height: 3px; flex: 1; border-radius: 2px; background: var(--border); }
+.score-pip.filled { background: var(--accent); }
+
+.main { display: flex; flex-direction: column; overflow: hidden; }
+
+.input-area {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+}
+
+.input-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.req-textarea {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  padding: 12px 14px;
+  resize: vertical;
+  min-height: 80px;
+  transition: border-color 0.2s;
+  outline: none;
+}
+.req-textarea:focus { border-color: var(--accent); }
+
+.btn-row { margin-top: 10px; display: flex; gap: 8px; }
+
+.run-btn {
+  padding: 9px 24px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 5px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  transition: all 0.2s;
+}
+.run-btn:hover { background: #7c74ff; transform: translateY(-1px); }
+.run-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.stop-btn {
+  padding: 9px 18px;
+  background: rgba(255,101,132,0.15);
+  color: var(--accent2);
+  border: 1px solid rgba(255,101,132,0.3);
+  border-radius: 5px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  display: none;
+  transition: all 0.2s;
+}
+.stop-btn:hover { background: rgba(255,101,132,0.25); }
+
+.chat-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-msg {
+  display: flex;
+  gap: 12px;
+  animation: slideIn 0.25s ease;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.chat-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.chat-content { flex: 1; }
+
+.chat-role {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.chat-bubble {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.msg-orchestrator .chat-avatar { background: rgba(108,99,255,0.2); }
+.msg-orchestrator .chat-role   { color: var(--accent); }
+.msg-orchestrator .chat-bubble { border-color: rgba(108,99,255,0.3); }
+
+.msg-design .chat-avatar  { background: rgba(67,233,123,0.15); }
+.msg-design .chat-role    { color: var(--accent3); }
+
+.msg-implement .chat-avatar { background: rgba(247,151,30,0.15); }
+.msg-implement .chat-role   { color: var(--warn); }
+
+.msg-review .chat-avatar  { background: rgba(255,101,132,0.15); }
+.msg-review .chat-role    { color: var(--accent2); }
+
+.msg-improve .chat-avatar { background: rgba(67,233,123,0.15); }
+.msg-improve .chat-role   { color: var(--accent3); }
+
+.msg-analysis .chat-avatar { background: rgba(108,99,255,0.12); }
+.msg-analysis .chat-role   { color: #a0a0ff; }
+.msg-analysis .chat-bubble { border-color: rgba(108,99,255,0.2); font-size: 0.72rem; }
+
+.msg-system .chat-avatar { background: rgba(90,90,122,0.2); }
+.msg-system .chat-role   { color: var(--muted); }
+
+.badge          { display: inline-block; font-size: 0.6rem; padding: 2px 7px; border-radius: 3px; margin-left: 6px; vertical-align: middle; }
+.badge-adopted  { background: rgba(67,233,123,0.15);  color: var(--accent3); }
+.badge-rejected { background: rgba(255,101,132,0.15); color: var(--accent2); }
+
+.kpi-area { padding: 0; flex: 1; display: flex; flex-direction: column; gap: 0; }
+
+.kpi-section {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.kpi-section-title {
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.kpi-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.kpi-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.kpi-val   { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.6rem; line-height: 1; margin-bottom: 4px; }
+.kpi-label { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+.chart-wrap { position: relative; height: 140px; }
+
+.timeline { display: flex; flex-direction: column; gap: 0; }
+
+.tl-item {
+  display: flex;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(30,30,53,0.5);
+  position: relative;
+  animation: slideIn 0.2s ease;
+}
+
+.tl-dot     { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+.tl-content { flex: 1; }
+.tl-title   { font-size: 0.72rem; font-weight: 500; margin-bottom: 2px; }
+.tl-detail  { font-size: 0.65rem; color: var(--muted); line-height: 1.4; }
+.tl-time    { font-size: 0.6rem; color: var(--muted); white-space: nowrap; margin-top: 2px; }
+
+.action-badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.05em; }
+.action-DONE     { background: rgba(67,233,123,0.15);  color: var(--done); }
+.action-IMPROVE  { background: rgba(247,151,30,0.15);  color: var(--improve); }
+.action-REDESIGN { background: rgba(255,101,132,0.15); color: var(--redesign); }
+
+::-webkit-scrollbar       { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.empty-state  { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; color: var(--muted); font-size: 0.75rem; }
+.empty-icon   { font-size: 2rem; opacity: 0.3; }
+
+.code-preview {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  max-height: 200px;
+  overflow-y: auto;
+  white-space: pre;
+  color: #a8b0d8;
+}
+
+/* コードアクションボタン */
+.code-actions { display: flex; gap: 6px; margin-top: 8px; }
+
+.code-btn {
+  padding: 5px 12px;
+  border-radius: 4px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--muted);
+  transition: all 0.2s;
+}
+.code-btn:hover { border-color: var(--accent); color: var(--accent); }
+.code-btn.copied { border-color: var(--accent3); color: var(--accent3); }
+
+/* ── モーダル共通 ──────────────────────────────── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.active { display: flex; }
+
+.modal-box {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+}
+
+.modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1rem;
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+.modal-close:hover { background: var(--bg3); color: var(--text); }
+
+.modal-body   { padding: 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.modal-footer { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+
+.modal-btn {
+  padding: 8px 18px;
+  border-radius: 5px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.75rem;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+}
+.modal-btn-primary   { background: var(--accent); color: white; }
+.modal-btn-primary:hover { background: #7c74ff; }
+.modal-btn-secondary { background: var(--bg3); color: var(--muted); border: 1px solid var(--border); }
+.modal-btn-secondary:hover { color: var(--text); }
+.modal-btn-danger    { background: rgba(255,101,132,0.15); color: var(--accent2); border: 1px solid rgba(255,101,132,0.3); }
+.modal-btn-danger:hover { background: rgba(255,101,132,0.25); }
+
+.prompt-group { display: flex; flex-direction: column; }
+
+.prompt-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.prompt-label .custom-tag {
+  font-size: 0.55rem;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(108,99,255,0.15);
+  color: var(--accent);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.prompt-textarea {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  padding: 10px 12px;
+  resize: vertical;
+  min-height: 70px;
+  outline: none;
+  transition: border-color 0.2s;
+  line-height: 1.5;
+}
+.prompt-textarea:focus { border-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⬡ Agent Conductor</div>
+  <div class="status-dot" id="statusDot"></div>
+  <span style="font-size:0.7rem;color:var(--muted)" id="statusText">待機中</span>
+  <div class="header-actions">
+    <span class="auth-indicator auth-off" id="authIndicator">NO AUTH</span>
+    <span style="font-size:0.65rem;color:var(--muted)" id="headerMeta"></span>
+    <button class="icon-btn" title="プロンプト設定" onclick="openPromptModal()">⚙</button>
+    <button class="icon-btn" title="APIキー設定" onclick="openAuthModal()">🔑</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- 左パネル: セッション一覧 -->
+  <div class="panel" id="sessionPanel">
+    <div class="panel-title">Sessions</div>
+    <div id="sessionList">
+      <div class="empty-state"><div class="empty-icon">○</div>セッションなし</div>
+    </div>
+  </div>
+
+  <!-- メイン: 入力 + 対話ログ -->
+  <div class="main">
+    <div class="input-area">
+      <div class="input-label">要件を入力</div>
+      <textarea class="req-textarea" id="reqInput" placeholder="例: ユーザー認証付きのREST APIサーバーを作成してください。JWT認証・PostgreSQL連携・エラーハンドリング含む。" rows="4"></textarea>
+      <div class="btn-row">
+        <button class="run-btn" id="runBtn" onclick="startRun()">▶ 実行</button>
+        <button class="stop-btn" id="stopBtn" onclick="stopRun()">■ 停止</button>
+      </div>
+    </div>
+    <div class="chat-area" id="chatArea">
+      <div class="empty-state">
+        <div class="empty-icon">◈</div>
+        要件を入力して実行してください
+      </div>
+    </div>
+  </div>
+
+  <!-- 右パネル: KPI + タイムライン -->
+  <div class="panel">
+    <div class="panel-title">KPI & Timeline</div>
+    <div class="kpi-area">
+
+      <div class="kpi-section">
+        <div class="kpi-section-title">現在のセッション</div>
+        <div class="kpi-cards">
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiIter" style="color:var(--accent)">—</div>
+            <div class="kpi-label">Iteration</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiScore" style="color:var(--accent3)">—</div>
+            <div class="kpi-label">Quality Score</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiAgents" style="color:var(--warn)">—</div>
+            <div class="kpi-label">Agents</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiAction" style="font-size:0.9rem;color:var(--accent2)">—</div>
+            <div class="kpi-label">Last Action</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-section">
+        <div class="kpi-section-title">品質スコア推移</div>
+        <div class="chart-wrap">
+          <canvas id="scoreChart"></canvas>
+        </div>
+      </div>
+
+      <div class="kpi-section" style="flex:1;padding-bottom:0;border-bottom:none;">
+        <div class="kpi-section-title">Timeline</div>
+        <div class="timeline" id="timeline">
+          <div class="empty-state" style="height:80px">イベントなし</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- ── 認証モーダル ──────────────────────────── -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal-box" style="width:400px">
+    <div class="modal-header">
+      🔑 APIキー設定
+      <button class="modal-close" onclick="closeModal('authModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:0.72rem;color:var(--muted);line-height:1.6">
+        サーバー側で <code style="color:var(--accent)">API_KEY</code> が設定されている場合のみ必要です。
+      </div>
+      <div class="prompt-group">
+        <div class="prompt-label">API Key</div>
+        <input type="password" id="apiKeyInput" class="prompt-textarea" style="min-height:auto;padding:10px;resize:none" placeholder="your-api-key">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn modal-btn-secondary" onclick="clearApiKey()">クリア</button>
+      <button class="modal-btn modal-btn-primary" onclick="saveApiKey()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── プロンプトモーダル ─────────────────────── -->
+<div class="modal-overlay" id="promptModal">
+  <div class="modal-box" style="width:720px">
+    <div class="modal-header">
+      ⚙ プロンプト設定
+      <button class="modal-close" onclick="closeModal('promptModal')">✕</button>
+    </div>
+    <div class="modal-body" id="promptFields">
+      <div style="color:var(--muted);font-size:0.75rem">読み込み中...</div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn modal-btn-danger" onclick="resetPrompts()">デフォルトに戻す</button>
+      <button class="modal-btn modal-btn-secondary" onclick="closeModal('promptModal')">キャンセル</button>
+      <button class="modal-btn modal-btn-primary" onclick="savePrompts()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== 状態 ====================
+let currentSessionId = null;
+let eventSource = null;
+let scoreChart = null;
+let agentCount = 0;
+let messageCount = 0;
+
+// ==================== 認証 ====================
+let apiKey = localStorage.getItem('agentApiKey') || '';
+
+function getHeaders() {
+  const h = { 'Content-Type': 'application/json' };
+  if (apiKey) h['X-API-Key'] = apiKey;
+  return h;
+}
+
+async function apiFetch(url, opts = {}) {
+  const res = await fetch(url, { ...opts, headers: { ...getHeaders(), ...(opts.headers || {}) } });
+  if (res.status === 401) {
+    openAuthModal();
+    return null;
+  }
+  return res;
+}
+
+function saveApiKey() {
+  apiKey = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('agentApiKey', apiKey);
+  closeModal('authModal');
+  updateAuthIndicator();
+}
+
+function clearApiKey() {
+  apiKey = '';
+  localStorage.removeItem('agentApiKey');
+  document.getElementById('apiKeyInput').value = '';
+  updateAuthIndicator();
+}
+
+function updateAuthIndicator() {
+  const el = document.getElementById('authIndicator');
+  if (apiKey) {
+    el.textContent = 'AUTH ON';
+    el.className = 'auth-indicator auth-on';
+  } else {
+    el.textContent = 'NO AUTH';
+    el.className = 'auth-indicator auth-off';
+  }
+}
+
+function openAuthModal() {
+  document.getElementById('apiKeyInput').value = apiKey;
+  document.getElementById('authModal').classList.add('active');
+}
+
+// ==================== Chart初期化 ====================
+function initChart() {
+  const ctx = document.getElementById('scoreChart').getContext('2d');
+  scoreChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        label: 'Quality Score',
+        data: [],
+        borderColor: '#6c63ff',
+        backgroundColor: 'rgba(108,99,255,0.08)',
+        borderWidth: 2,
+        pointBackgroundColor: '#6c63ff',
+        pointRadius: 4,
+        tension: 0.3,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          ticks: { color: '#5a5a7a', font: { family: 'JetBrains Mono', size: 10 } },
+          grid: { color: '#1e1e35' },
+        },
+        y: {
+          min: 0, max: 100,
+          ticks: { color: '#5a5a7a', font: { family: 'JetBrains Mono', size: 10 } },
+          grid: { color: '#1e1e35' },
+        }
+      }
+    }
+  });
+}
+
+// ==================== SSE接続 ====================
+function connectSSE(sessionId) {
+  if (eventSource) eventSource.close();
+  const keyParam = apiKey ? `?x_api_key=${encodeURIComponent(apiKey)}` : '';
+  eventSource = new EventSource(`/api/stream/${sessionId}${keyParam}`);
+
+  eventSource.onmessage = (e) => {
+    const event = JSON.parse(e.data);
+    handleEvent(event);
+  };
+
+  eventSource.onerror = () => setStatus('error');
+}
+
+// ==================== イベントハンドラ ====================
+function handleEvent(event) {
+  const { type, data, ts } = event;
+  const time = ts ? new Date(ts).toLocaleTimeString('ja-JP') : '';
+
+  switch(type) {
+    case 'ping': return;
+
+    case 'session_start':
+      clearChat();
+      clearTimeline();
+      addSystemMsg('🚀 セッション開始: ' + data.session_id);
+      addTimeline('▶ セッション開始', data.session_id, '#6c63ff', time);
+      setStatus('running');
+      break;
+
+    case 'orchestrator':
+      addChatMsg('orchestrator', '🧠 Orchestrator', '⬡', data.message, time);
+      if (data.phase === 'judged' && data.judgment) {
+        const j = data.judgment;
+        document.getElementById('kpiAction').textContent = j.アクション || '—';
+        updateScore(data.quality_history || []);
+        addTimeline(
+          `判断: ${j.アクション}`,
+          j.判断理由 ? j.判断理由.slice(0, 60) + '...' : '',
+          j.アクション === 'DONE' ? '#43e97b' : j.アクション === 'REDESIGN' ? '#ff6584' : '#f7971e',
+          time, j.アクション
+        );
+      }
+      if (data.phase === 'planned' && data.config) {
+        const conf = data.config;
+        let agents = conf.エージェント構成 || [];
+        agentCount = agents.reduce((s, a) => s + (a.数 || 1), 0);
+        document.getElementById('kpiAgents').textContent = agentCount;
+        addTimeline('構成決定', conf.判断理由 ? conf.判断理由.slice(0, 50) : '', '#6c63ff', time);
+      }
+      break;
+
+    case 'agent_start':
+      addChatMsg(getRoleClass(data.role), getRoleLabel(data.role), getRoleIcon(data.role), data.message, time);
+      break;
+
+    case 'agent_done': {
+      const preview = data.output ? data.output.slice(0, 300) : '';
+      addChatMsg(getRoleClass(data.role), getRoleLabel(data.role), getRoleIcon(data.role),
+        `完了 (${data.chars || data.output?.length || '?'}文字)\n\n${preview}${data.output?.length > 300 ? '\n...(省略)' : ''}`,
+        time);
+      break;
+    }
+
+    case 'iteration_start':
+      document.getElementById('kpiIter').textContent = `${data.iteration}/${data.max}`;
+      addSystemMsg(`── イテレーション ${data.iteration} 開始 ──`);
+      addTimeline(`Iter ${data.iteration} 開始`, '', '#5a5a7a', time);
+      break;
+
+    case 'iteration_done':
+      addTimeline(`Iter ${data.iteration} 完了`, `アクション: ${data.action}`, '#5a5a7a', time, data.action);
+      break;
+
+    case 'session_done':
+      setStatus('done');
+      document.getElementById('kpiScore').textContent = data.quality_history?.slice(-1)[0]?.スコア || '—';
+      updateScore(data.quality_history || []);
+      addSystemMsg('✅ 完了！ コードが生成されました。');
+      if (data.final_code) {
+        addCodeBlock(data.final_code.slice(0, 800), data.final_code);
+      }
+      addTimeline('✅ 完了', `${data.iterations}イテレーション`, '#43e97b', time);
+      loadSessions();
+      eventSource.close();
+      break;
+
+    case 'session_stopped':
+      setStatus('stopped');
+      addSystemMsg('⏹ セッションが停止されました。');
+      addTimeline('⏹ 停止', 'ユーザーリクエスト', '#f7971e', time);
+      loadSessions();
+      if (eventSource) eventSource.close();
+      break;
+
+    case 'error':
+      setStatus('error');
+      addSystemMsg('❌ エラー: ' + data.message);
+      addTimeline('❌ エラー', data.message, '#ff6584', time);
+      eventSource.close();
+      break;
+  }
+}
+
+// ==================== UI操作 ====================
+function addChatMsg(roleClass, roleName, icon, text, time) {
+  const area = document.getElementById('chatArea');
+  if (area.querySelector('.empty-state')) area.innerHTML = '';
+
+  const div = document.createElement('div');
+  div.className = `chat-msg msg-${roleClass}`;
+  div.innerHTML = `
+    <div class="chat-avatar">${icon}</div>
+    <div class="chat-content">
+      <div class="chat-role">${roleName} <span style="color:var(--muted);font-weight:400">${time}</span></div>
+      <div class="chat-bubble">${escHtml(text)}</div>
+    </div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+  messageCount++;
+}
+
+function addSystemMsg(text) {
+  const area = document.getElementById('chatArea');
+  if (area.querySelector('.empty-state')) area.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'chat-msg msg-system';
+  div.innerHTML = `
+    <div class="chat-avatar">·</div>
+    <div class="chat-content">
+      <div class="chat-role">SYSTEM</div>
+      <div class="chat-bubble" style="color:var(--muted);font-size:0.72rem">${escHtml(text)}</div>
+    </div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addCodeBlock(preview, fullCode) {
+  const area = document.getElementById('chatArea');
+  const sessionId = currentSessionId;
+
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'margin: 4px 0 4px 44px';
+  wrapper.innerHTML = `
+    <div style="font-size:0.62rem;color:var(--muted);margin-bottom:4px;letter-spacing:0.08em">GENERATED CODE (preview)</div>
+    <div class="code-preview">${escHtml(preview)}${fullCode && fullCode.length > 800 ? '\n...(省略)' : ''}</div>
+    <div class="code-actions">
+      <button class="code-btn" id="copyBtn_${sessionId}" onclick="copyCode(this, ${JSON.stringify(escHtml(fullCode || preview))})">📋 コピー</button>
+      <button class="code-btn" onclick="downloadCode('${sessionId}')">⬇ ダウンロード</button>
+    </div>
+  `;
+  area.appendChild(wrapper);
+  area.scrollTop = area.scrollHeight;
+}
+
+async function copyCode(btn, htmlEscapedCode) {
+  // HTMLエンティティをデコードして実際のコードを取得
+  const ta = document.createElement('textarea');
+  ta.innerHTML = htmlEscapedCode;
+  const code = ta.value;
+  try {
+    await navigator.clipboard.writeText(code);
+    btn.textContent = '✅ コピー完了';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '📋 コピー'; btn.classList.remove('copied'); }, 2000);
+  } catch {
+    btn.textContent = '❌ 失敗';
+    setTimeout(() => { btn.textContent = '📋 コピー'; }, 2000);
+  }
+}
+
+async function downloadCode(sessionId) {
+  const keyParam = apiKey ? `?x_api_key=${encodeURIComponent(apiKey)}` : '';
+  window.location.href = `/api/sessions/${sessionId}/code${keyParam}`;
+}
+
+function addTimeline(title, detail, color, time, action) {
+  const tl = document.getElementById('timeline');
+  if (tl.querySelector('.empty-state')) tl.innerHTML = '';
+
+  const div = document.createElement('div');
+  div.className = 'tl-item';
+  const actionBadge = action ? `<span class="action-badge action-${action}">${action}</span>` : '';
+  div.innerHTML = `
+    <div class="tl-dot" style="background:${color}"></div>
+    <div class="tl-content">
+      <div class="tl-title">${escHtml(title)} ${actionBadge}</div>
+      ${detail ? `<div class="tl-detail">${escHtml(detail)}</div>` : ''}
+      <div class="tl-time">${time}</div>
+    </div>
+  `;
+  tl.appendChild(div);
+  tl.scrollTop = tl.scrollHeight;
+}
+
+function updateScore(history) {
+  if (!history || !history.length) return;
+  scoreChart.data.labels = history.map(h => `Iter ${h.イテレーション}`);
+  scoreChart.data.datasets[0].data = history.map(h => h.スコア);
+  scoreChart.update('active');
+  const latest = history[history.length - 1];
+  document.getElementById('kpiScore').textContent = latest.スコア;
+}
+
+function clearChat() {
+  document.getElementById('chatArea').innerHTML = '';
+  messageCount = 0;
+}
+
+function clearTimeline() {
+  document.getElementById('timeline').innerHTML = '';
+  scoreChart.data.labels = [];
+  scoreChart.data.datasets[0].data = [];
+  scoreChart.update();
+  document.getElementById('kpiIter').textContent    = '—';
+  document.getElementById('kpiScore').textContent   = '—';
+  document.getElementById('kpiAgents').textContent  = '—';
+  document.getElementById('kpiAction').textContent  = '—';
+}
+
+function setStatus(status) {
+  const dot  = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  const stopBtn = document.getElementById('stopBtn');
+  const runBtn  = document.getElementById('runBtn');
+
+  dot.className = 'status-dot ' + status;
+  text.textContent = {
+    running: '実行中...',
+    done:    '完了',
+    error:   'エラー',
+    stopped: '停止済み',
+  }[status] ?? '待機中';
+
+  runBtn.disabled     = status === 'running';
+  stopBtn.style.display = status === 'running' ? 'inline-block' : 'none';
+}
+
+// ==================== セッション管理 ====================
+async function loadSessions() {
+  const res = await apiFetch('/api/sessions');
+  if (!res) return;
+  const list = await res.json();
+  renderSessionList(list);
+}
+
+function renderSessionList(sessions) {
+  const el = document.getElementById('sessionList');
+  if (!sessions.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">○</div>セッションなし</div>';
+    return;
+  }
+  el.innerHTML = sessions.slice(0, 30).map(s => {
+    const active = s.session_id === currentSessionId ? 'active' : '';
+    const scores = s.quality_history || [];
+    const pips = Array.from({length: 5}, (_, i) =>
+      `<div class="score-pip ${scores[i] ? 'filled' : ''}"></div>`
+    ).join('');
+    return `
+      <div class="session-item ${active}" onclick="loadSession('${escAttr(s.session_id)}')">
+        <div class="session-id">${escHtml(s.session_id)}</div>
+        <div class="session-meta">
+          <span>${s.iterations}iter</span>
+          <span>${scores.length ? scores[scores.length-1].スコア + 'pt' : '—'}</span>
+        </div>
+        <span class="session-status ${s.status}">${s.status}</span>
+        <div class="score-mini">${pips}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function loadSession(sessionId) {
+  currentSessionId = sessionId;
+  const res = await apiFetch(`/api/sessions/${sessionId}`);
+  if (!res) return;
+  const data = await res.json();
+
+  clearChat();
+  clearTimeline();
+
+  const iters = data.iterations || [];
+  iters.forEach(iter => {
+    const n = iter.イテレーション;
+    addSystemMsg(`── イテレーション ${n} ──`);
+
+    (iter.エージェントログ || []).forEach(agent => {
+      const preview = agent.出力 ? agent.出力.slice(0, 200) : '';
+      const badge = agent.採用
+        ? '<span class="badge badge-adopted">✓ 採用</span>'
+        : `<span class="badge badge-rejected">✗ 却下: ${escHtml(agent['採用/却下の理由'] || '')}</span>`;
+
+      addChatMsg(
+        getRoleClass(agent.役割),
+        agent.役割 + badge,
+        getRoleIcon(agent.役割),
+        preview + (agent.出力?.length > 200 ? '\n...(省略)' : ''),
+        ''
+      );
+    });
+
+    const j = iter['オーケストレーター判断'];
+    if (j) {
+      addChatMsg('orchestrator', '🧠 Orchestrator', '⬡',
+        `アクション: ${j.アクション}\n理由: ${j.判断理由 || ''}\n次への指示: ${j.次への指示 || ''}`, '');
+      addTimeline(`Iter ${n}: ${j.アクション}`, j.判断理由?.slice(0,50) || '', '#6c63ff', '', j.アクション);
+    }
+  });
+
+  if (data.final_code) {
+    addCodeBlock(data.final_code.slice(0, 800), data.final_code);
+  }
+
+  updateScore(data.quality_history || []);
+  document.getElementById('kpiIter').textContent = iters.length;
+
+  const sessRes = await apiFetch('/api/sessions');
+  if (sessRes) renderSessionList(await sessRes.json());
+
+  document.querySelectorAll('.session-item').forEach(el => {
+    el.classList.toggle('active', el.getAttribute('onclick')?.includes(sessionId));
+  });
+}
+
+// ==================== 実行 / 停止 ====================
+async function startRun() {
+  const req = document.getElementById('reqInput').value.trim();
+  if (!req) return;
+
+  const res = await apiFetch('/api/run', {
+    method: 'POST',
+    body: JSON.stringify({ requirement: req }),
+  });
+  if (!res) return;
+
+  const { session_id } = await res.json();
+  currentSessionId = session_id;
+
+  setStatus('running');
+  connectSSE(session_id);
+  loadSessions();
+}
+
+async function stopRun() {
+  if (!currentSessionId) return;
+  const res = await apiFetch(`/api/sessions/${currentSessionId}/stop`, { method: 'POST' });
+  if (res && res.ok) {
+    addSystemMsg('⏹ 停止リクエストを送信しました...');
+    document.getElementById('stopBtn').disabled = true;
+  }
+}
+
+// ==================== プロンプト管理 ====================
+async function openPromptModal() {
+  document.getElementById('promptModal').classList.add('active');
+  const res = await fetch('/api/prompts');
+  if (!res.ok) return;
+  const data = await res.json();
+
+  const container = document.getElementById('promptFields');
+  container.innerHTML = Object.values(data).map(p => `
+    <div class="prompt-group">
+      <div class="prompt-label">
+        ${escHtml(p.display_name)}
+        ${p.is_custom ? '<span class="custom-tag">カスタム</span>' : ''}
+      </div>
+      <textarea class="prompt-textarea" data-key="${escAttr(p.key)}">${escHtml(p.value)}</textarea>
+    </div>
+  `).join('');
+}
+
+async function savePrompts() {
+  const data = {};
+  document.querySelectorAll('#promptFields .prompt-textarea').forEach(ta => {
+    data[ta.dataset.key] = ta.value;
+  });
+  const res = await apiFetch('/api/prompts', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+  if (res && res.ok) {
+    closeModal('promptModal');
+    addSystemMsg('⚙ プロンプトを保存しました。');
+  }
+}
+
+async function resetPrompts() {
+  if (!confirm('プロンプトをデフォルトに戻しますか？')) return;
+  const res = await apiFetch('/api/prompts/reset', { method: 'POST' });
+  if (res && res.ok) {
+    closeModal('promptModal');
+    addSystemMsg('⚙ プロンプトをデフォルトにリセットしました。');
+  }
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+// ==================== ヘルパー ====================
+function getRoleClass(role) {
+  if (!role) return 'system';
+  if (role.includes('設計')) return 'design';
+  if (role.includes('実装')) return 'implement';
+  if (role.includes('レビュ')) return 'review';
+  if (role.includes('改善')) return 'improve';
+  if (role.includes('静的解析')) return 'analysis';
+  if (role.includes('Orchestr') || role.includes('orchestr')) return 'orchestrator';
+  return 'system';
+}
+
+function getRoleLabel(role) { return role || 'System'; }
+
+function getRoleIcon(role) {
+  if (!role) return '·';
+  if (role.includes('設計')) return '📐';
+  if (role.includes('実装')) return '💻';
+  if (role.includes('レビュ')) return '🔍';
+  if (role.includes('改善')) return '🔧';
+  if (role.includes('静的解析')) return '🔬';
+  if (role.includes('Orchestr')) return '⬡';
+  return '·';
+}
+
+function escHtml(str) {
+  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function escAttr(str) {
+  // onclick属性などに埋め込む場合はシングルクォートもエスケープ
+  return String(str ?? '').replace(/'/g, "\\'");
+}
+
+// ==================== 初期化 ====================
+initChart();
+updateAuthIndicator();
+
+// サーバー情報を取得して UI に反映
+fetch('/api/info').then(r => r.json()).then(info => {
+  document.getElementById('headerMeta').textContent = `${info.provider} / ${info.model}`;
+  if (info.auth_required && !apiKey) {
+    openAuthModal();
+  }
+}).catch(() => {});
+
+loadSessions();
+setInterval(loadSessions, 10000);
+</script>
+</body>
+</html>

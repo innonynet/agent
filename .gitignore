@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# 環境変数（APIキーを含むため必ずignore）
+.env
+
+# 仮想環境
+venv/
+.venv/
+env/
+
+# 生成ファイル
+output/
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
