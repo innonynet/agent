@@ -21,6 +21,8 @@ class SessionLog:
         self.status = "running"
         self.final_code = ""
         self.stop_requested = False  # UIからの停止フラグ
+        self.agent_config: dict | None = None  # plan_agents が決定した構成
+        self.output_files: list[dict] = []    # 生成ファイル一覧 [{path, content}]
 
     def start_iteration(self, n: int) -> None:
         self.current_iter = {
@@ -60,6 +62,8 @@ class SessionLog:
             "iterations": self.iterations,
             "quality_history": self.quality_history,
             "final_code": self.final_code,
+            "agent_config": self.agent_config,
+            "output_files": self.output_files,
         }
 
     def save(self) -> None:

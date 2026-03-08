@@ -16,15 +16,17 @@ except ImportError:
 PROVIDER: str = os.environ.get("LLM_PROVIDER", "anthropic")
 
 _default_models: dict[str, str] = {
-    "anthropic": "claude-sonnet-4-20250514",
+    "anthropic": "claude-sonnet-4-6",
     "openai": "gpt-4o",
 }
 
-MODEL: str = os.environ.get("LLM_MODEL") or _default_models.get(PROVIDER, "claude-sonnet-4-20250514")
+MODEL: str = os.environ.get("LLM_MODEL") or _default_models.get(PROVIDER, "claude-sonnet-4-6")
 
 # ── 生成パラメータ ─────────────────────────────────
 MAX_TOKENS: int = int(os.environ.get("MAX_TOKENS", "4096"))
-MAX_ITERATIONS: int = int(os.environ.get("MAX_ITERATIONS", "5"))
+# 終了はオーケストレーターが DONE を返すことで行う。
+# MAX_ITERATIONS は無限ループ防止のセーフティ上限のみ。
+MAX_ITERATIONS: int = int(os.environ.get("MAX_ITERATIONS", "30"))
 
 # ── 並列実行 ──────────────────────────────────────
 MAX_WORKERS: int = int(os.environ.get("MAX_WORKERS", "3"))

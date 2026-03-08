@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agent Conductor</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap');
 
@@ -150,12 +151,16 @@ header {
   z-index: 10;
 }
 
+/* ── セッション一覧 ─────────────────────────── */
 .session-item {
-  padding: 14px 20px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
   transition: background 0.15s;
   position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 .session-item:hover { background: var(--bg3); }
 .session-item.active { background: rgba(108,99,255,0.1); }
@@ -167,6 +172,7 @@ header {
   background: var(--accent);
 }
 
+.session-info { flex: 1; min-width: 0; }
 .session-id   { font-size: 0.7rem; color: var(--accent); margin-bottom: 4px; }
 .session-meta { font-size: 0.65rem; color: var(--muted); display: flex; gap: 12px; }
 .session-status {
@@ -181,10 +187,61 @@ header {
 .session-status.error    { background: rgba(255,101,132,0.15); color: var(--accent2); }
 .session-status.stopped  { background: rgba(247,151,30,0.15);  color: var(--warn); }
 
-.score-mini { display: flex; gap: 2px; margin-top: 6px; }
-.score-pip  { height: 3px; flex: 1; border-radius: 2px; background: var(--border); }
-.score-pip.filled { background: var(--accent); }
+.score-mini { display: flex; gap: 2px; margin-top: 6px; align-items: flex-end; height: 8px; }
+.score-pip  { width: 6px; flex-shrink: 0; border-radius: 2px; background: var(--border); min-height: 3px; }
 
+/* 削除ボタン */
+.session-del-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all 0.2s;
+  margin-top: 2px;
+}
+.session-item:hover .session-del-btn { opacity: 1; }
+.session-del-btn:hover { background: rgba(255,101,132,0.2); color: var(--accent2); }
+
+.session-inherit-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.6rem;
+  padding: 2px 5px;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.2s;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.session-item:hover .session-inherit-btn { opacity: 1; }
+.session-inherit-btn:hover { background: rgba(108,99,255,0.2); color: var(--accent); border-color: var(--accent); }
+
+.inherit-bar {
+  display: none;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  background: rgba(108,99,255,0.08);
+  border: 1px solid rgba(108,99,255,0.3);
+  border-radius: 6px;
+  font-size: 0.62rem;
+  color: var(--accent);
+  align-items: center;
+  gap: 6px;
+}
+.inherit-bar.active { display: flex; }
+
+/* ── メイン ─────────────────────────────────── */
 .main { display: flex; flex-direction: column; overflow: hidden; }
 
 .input-area {
@@ -260,6 +317,7 @@ header {
   gap: 10px;
 }
 
+/* ── チャットメッセージ ─────────────────────── */
 .chat-msg {
   display: flex;
   gap: 12px;
@@ -282,7 +340,7 @@ header {
   margin-top: 2px;
 }
 
-.chat-content { flex: 1; }
+.chat-content { flex: 1; min-width: 0; }
 
 .chat-role {
   font-size: 0.65rem;
@@ -297,6 +355,119 @@ header {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 14px;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+/* マークダウン レンダリング */
+.bubble-md { line-height: 1.7; }
+.bubble-md p  { margin: 0 0 8px; }
+.bubble-md p:last-child { margin-bottom: 0; }
+.bubble-md h1,.bubble-md h2,.bubble-md h3 {
+  font-family: 'Syne', sans-serif; font-weight: 700;
+  margin: 12px 0 6px; line-height: 1.3;
+}
+.bubble-md h1 { font-size: 1rem; color: var(--accent); }
+.bubble-md h2 { font-size: 0.9rem; color: var(--accent); }
+.bubble-md h3 { font-size: 0.82rem; color: var(--text); }
+.bubble-md h4,.bubble-md h5,.bubble-md h6 { font-size: 0.78rem; color: var(--muted); margin: 8px 0 4px; }
+.bubble-md ul,.bubble-md ol { padding-left: 18px; margin: 6px 0; }
+.bubble-md li { margin: 3px 0; }
+.bubble-md code {
+  background: rgba(108,99,255,0.12);
+  border: 1px solid rgba(108,99,255,0.2);
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 0.85em;
+  color: #c0b8ff;
+}
+.bubble-md pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.bubble-md pre code {
+  background: none; border: none; padding: 0;
+  font-size: 0.78rem; color: #a8b0d8;
+}
+.bubble-md blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  margin: 6px 0;
+  color: var(--muted);
+}
+.bubble-md hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+.bubble-md table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 0.75rem; }
+.bubble-md th,.bubble-md td { border: 1px solid var(--border); padding: 5px 8px; }
+.bubble-md th { background: rgba(108,99,255,0.1); color: var(--accent); }
+.bubble-md strong { color: var(--text); font-weight: 600; }
+.bubble-md em { color: #c0c0e0; }
+.bubble-plain { white-space: pre-wrap; }
+
+/* ロール行（ロール名 + コピーボタン） */
+.chat-role-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+/* メッセージコピーボタン */
+.msg-copy-btn {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chat-msg:hover .msg-copy-btn { opacity: 1; }
+.msg-copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+.msg-copy-btn.copied { border-color: var(--accent3); color: var(--accent3); opacity: 1; }
+
+/* 展開ボタン */
+.expand-btn {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  font-size: 0.65rem;
+  border-radius: 4px;
+  background: rgba(108,99,255,0.12);
+  color: var(--accent);
+  border: 1px solid rgba(108,99,255,0.25);
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+  transition: all 0.2s;
+}
+.expand-btn:hover { background: rgba(108,99,255,0.22); }
+
+/* オーケストレーター判断の整形表示 */
+.orch-judgment {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.orch-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.orch-field-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.orch-field-value {
   font-size: 0.78rem;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -330,6 +501,7 @@ header {
 .badge-adopted  { background: rgba(67,233,123,0.15);  color: var(--accent3); }
 .badge-rejected { background: rgba(255,101,132,0.15); color: var(--accent2); }
 
+/* ── 右パネル KPI ───────────────────────────── */
 .kpi-area { padding: 0; flex: 1; display: flex; flex-direction: column; gap: 0; }
 
 .kpi-section {
@@ -352,13 +524,17 @@ header {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 12px;
+  transition: all 0.2s;
 }
+.kpi-card.clickable { cursor: pointer; }
+.kpi-card.clickable:hover { border-color: var(--accent); background: rgba(108,99,255,0.08); }
 
 .kpi-val   { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.6rem; line-height: 1; margin-bottom: 4px; }
 .kpi-label { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 
 .chart-wrap { position: relative; height: 140px; }
 
+/* ── タイムライン ────────────────────────────── */
 .timeline { display: flex; flex-direction: column; gap: 0; }
 
 .tl-item {
@@ -388,6 +564,7 @@ header {
 .empty-state  { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; color: var(--muted); font-size: 0.75rem; }
 .empty-icon   { font-size: 2rem; opacity: 0.3; }
 
+/* コードプレビュー */
 .code-preview {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -401,7 +578,6 @@ header {
   color: #a8b0d8;
 }
 
-/* コードアクションボタン */
 .code-actions { display: flex; gap: 6px; margin-top: 8px; }
 
 .code-btn {
@@ -420,7 +596,7 @@ header {
 .code-btn:hover { border-color: var(--accent); color: var(--accent); }
 .code-btn.copied { border-color: var(--accent3); color: var(--accent3); }
 
-/* ── モーダル共通 ──────────────────────────────── */
+/* ── モーダル共通 ────────────────────────────── */
 .modal-overlay {
   display: none;
   position: fixed;
@@ -523,6 +699,140 @@ header {
   line-height: 1.5;
 }
 .prompt-textarea:focus { border-color: var(--accent); }
+
+/* ── ファイルツリー ──────────────────────────── */
+.file-tree {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.72rem;
+  line-height: 1.8;
+}
+.file-tree-header {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+.file-tree-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 0.15s;
+  color: #a8b0d8;
+}
+.file-tree-item:hover { background: rgba(108,99,255,0.1); color: var(--accent); }
+.file-tree-icon { font-size: 0.8rem; flex-shrink: 0; }
+.file-tree-actions { display: flex; gap: 6px; margin-top: 8px; }
+
+/* ファイルビューアモーダル */
+#fileViewerModal .modal-box { width: min(800px, 92vw); }
+.file-viewer-path {
+  font-size: 0.72rem;
+  color: var(--accent);
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg3);
+}
+.file-viewer-content {
+  background: var(--bg);
+  padding: 14px 16px;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  overflow: auto;
+  max-height: 60vh;
+  white-space: pre;
+  color: #a8b0d8;
+}
+
+/* ── エージェント情報モーダル ───────────────── */
+.agent-roster { display: flex; flex-direction: column; gap: 12px; }
+
+.agent-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.agent-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+.agent-card-header:hover { background: rgba(255,255,255,0.03); }
+
+.agent-card-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.agent-card-info { flex: 1; }
+.agent-card-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.agent-card-perspective {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+
+.agent-card-toggle {
+  font-size: 0.7rem;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+.agent-card.open .agent-card-toggle { transform: rotate(180deg); }
+
+.agent-card-body {
+  display: none;
+  padding: 0 14px 12px;
+  border-top: 1px solid var(--border);
+}
+.agent-card.open .agent-card-body { display: block; }
+
+.agent-prompt-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 10px 0 6px;
+}
+
+.agent-prompt-text {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 10px 12px;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: #a8b0d8;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.agent-summary {
+  font-size: 0.72rem;
+  color: var(--muted);
+  padding: 0 0 4px;
+}
 </style>
 </head>
 <body>
@@ -534,6 +844,7 @@ header {
   <div class="header-actions">
     <span class="auth-indicator auth-off" id="authIndicator">NO AUTH</span>
     <span style="font-size:0.65rem;color:var(--muted)" id="headerMeta"></span>
+    <button class="icon-btn" title="エージェント情報" onclick="openAgentModal()">👥</button>
     <button class="icon-btn" title="プロンプト設定" onclick="openPromptModal()">⚙</button>
     <button class="icon-btn" title="APIキー設定" onclick="openAuthModal()">🔑</button>
   </div>
@@ -543,7 +854,10 @@ header {
 
   <!-- 左パネル: セッション一覧 -->
   <div class="panel" id="sessionPanel">
-    <div class="panel-title">Sessions</div>
+    <div class="panel-title" style="display:flex;align-items:center;justify-content:space-between">
+      <span>Sessions</span>
+      <button class="icon-btn" style="width:22px;height:22px;font-size:1rem;margin-right:2px" title="新規セッション" onclick="newSession()">＋</button>
+    </div>
     <div id="sessionList">
       <div class="empty-state"><div class="empty-icon">○</div>セッションなし</div>
     </div>
@@ -553,10 +867,26 @@ header {
   <div class="main">
     <div class="input-area">
       <div class="input-label">要件を入力</div>
+      <div class="inherit-bar" id="inheritBar">
+        <span>📎 引き継ぎ元:</span>
+        <span id="inheritLabel" style="font-family:'JetBrains Mono',monospace;opacity:0.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;"></span>
+        <button onclick="clearBaseSession()" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.85rem;line-height:1;" title="引き継ぎ解除">✕</button>
+      </div>
       <textarea class="req-textarea" id="reqInput" placeholder="例: ユーザー認証付きのREST APIサーバーを作成してください。JWT認証・PostgreSQL連携・エラーハンドリング含む。" rows="4"></textarea>
       <div class="btn-row">
         <button class="run-btn" id="runBtn" onclick="startRun()">▶ 実行</button>
         <button class="stop-btn" id="stopBtn" onclick="stopRun()">■ 停止</button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.65rem;color:var(--muted);margin-left:auto">
+          セーフティ上限
+          <input type="number" id="maxIterInput" min="1" value="30"
+            style="width:60px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;
+                   color:var(--text);font-family:'JetBrains Mono',monospace;font-size:0.75rem;
+                   padding:4px 6px;outline:none;text-align:center"
+            onchange="saveMaxIter(this.value)"
+            onfocus="this.style.borderColor='var(--accent)'"
+            onblur="this.style.borderColor='var(--border)'">
+          <span style="color:var(--muted)">回</span>
+        </label>
       </div>
     </div>
     <div class="chat-area" id="chatArea">
@@ -583,9 +913,9 @@ header {
             <div class="kpi-val" id="kpiScore" style="color:var(--accent3)">—</div>
             <div class="kpi-label">Quality Score</div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card clickable" title="クリックでエージェント詳細" onclick="openAgentModal()">
             <div class="kpi-val" id="kpiAgents" style="color:var(--warn)">—</div>
-            <div class="kpi-label">Agents</div>
+            <div class="kpi-label">Agents ↗</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-val" id="kpiAction" style="font-size:0.9rem;color:var(--accent2)">—</div>
@@ -611,6 +941,22 @@ header {
     </div>
   </div>
 
+</div>
+
+<!-- ── ファイルビューアモーダル ──────────────── -->
+<div class="modal-overlay" id="fileViewerModal">
+  <div class="modal-box" id="fileViewerModal">
+    <div class="modal-header">
+      📄 <span id="fileViewerTitle">ファイル</span>
+      <button class="modal-close" onclick="closeModal('fileViewerModal')">✕</button>
+    </div>
+    <div class="file-viewer-path" id="fileViewerPath"></div>
+    <div class="file-viewer-content" id="fileViewerContent"></div>
+    <div class="modal-footer">
+      <button class="modal-btn modal-btn-secondary" onclick="copyFileContent()">📋 コピー</button>
+      <button class="modal-btn modal-btn-secondary" onclick="closeModal('fileViewerModal')">閉じる</button>
+    </div>
+  </div>
 </div>
 
 <!-- ── 認証モーダル ──────────────────────────── -->
@@ -654,6 +1000,23 @@ header {
   </div>
 </div>
 
+<!-- ── エージェント情報モーダル ──────────────── -->
+<div class="modal-overlay" id="agentModal">
+  <div class="modal-box" style="width:600px">
+    <div class="modal-header">
+      👥 エージェント構成
+      <button class="modal-close" onclick="closeModal('agentModal')">✕</button>
+    </div>
+    <div class="modal-body" id="agentModalBody">
+      <div style="color:var(--muted);font-size:0.75rem">エージェント情報がありません。セッションを実行してください。</div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn modal-btn-secondary" onclick="openPromptModal(); closeModal('agentModal')">⚙ プロンプト編集</button>
+      <button class="modal-btn modal-btn-secondary" onclick="closeModal('agentModal')">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ==================== 状態 ====================
 let currentSessionId = null;
@@ -661,6 +1024,42 @@ let eventSource = null;
 let scoreChart = null;
 let agentCount = 0;
 let messageCount = 0;
+const sessionAgentConfigs = {}; // sessionId -> エージェント構成（セッションごとに保持）
+let cachedPrompts = null;       // プロンプトキャッシュ
+let msgCounter = 0;
+const msgData = {};             // id -> { preview, full } テキスト格納
+
+// ユーザーに見せない内部エージェントのロール名（前方一致）
+const HIDDEN_ROLE_PREFIXES = ['探索エージェント'];
+function isHiddenRole(role) {
+  return HIDDEN_ROLE_PREFIXES.some(prefix => (role || '').startsWith(prefix));
+}
+
+// ==================== marked.js 設定 ====================
+function initMarked() {
+  if (typeof marked === 'undefined') return;
+  marked.setOptions({ breaks: true, gfm: true });
+}
+
+function renderMd(text) {
+  const s = String(text ?? '');
+  if (typeof marked === 'undefined') return escHtml(s).replace(/\n/g, '<br>');
+  return marked.parse(s);
+}
+
+async function copyMsg(id) {
+  const data = msgData[id];
+  const text = (data?.full || data?.preview || '');
+  const btn = document.getElementById('cpbtn_' + id);
+  try {
+    await navigator.clipboard.writeText(text);
+    if (btn) { btn.textContent = '✓ コピー済'; btn.classList.add('copied'); }
+    setTimeout(() => { if (btn) { btn.textContent = '⎘ コピー'; btn.classList.remove('copied'); } }, 2000);
+  } catch {
+    if (btn) btn.textContent = '✗ 失敗';
+    setTimeout(() => { if (btn) btn.textContent = '⎘ コピー'; }, 2000);
+  }
+}
 
 // ==================== 認証 ====================
 let apiKey = localStorage.getItem('agentApiKey') || '';
@@ -753,12 +1152,7 @@ function connectSSE(sessionId) {
   if (eventSource) eventSource.close();
   const keyParam = apiKey ? `?x_api_key=${encodeURIComponent(apiKey)}` : '';
   eventSource = new EventSource(`/api/stream/${sessionId}${keyParam}`);
-
-  eventSource.onmessage = (e) => {
-    const event = JSON.parse(e.data);
-    handleEvent(event);
-  };
-
+  eventSource.onmessage = (e) => handleEvent(JSON.parse(e.data));
   eventSource.onerror = () => setStatus('error');
 }
 
@@ -774,41 +1168,59 @@ function handleEvent(event) {
       clearChat();
       clearTimeline();
       addSystemMsg('🚀 セッション開始: ' + data.session_id);
+      if (data.has_base) addSystemMsg('📎 前回セッションの出力を引き継いで実行');
+      if (data.mode === 'repo') {
+        addSystemMsg(`📁 リポジトリ: ${data.repo_path}`);
+      }
       addTimeline('▶ セッション開始', data.session_id, '#6c63ff', time);
       setStatus('running');
       break;
 
     case 'orchestrator':
-      addChatMsg('orchestrator', '🧠 Orchestrator', '⬡', data.message, time);
       if (data.phase === 'judged' && data.judgment) {
-        const j = data.judgment;
-        document.getElementById('kpiAction').textContent = j.アクション || '—';
+        addOrchestratorJudgment(data.judgment, data.quality_history, time);
+        document.getElementById('kpiAction').textContent = data.judgment.アクション || '—';
         updateScore(data.quality_history || []);
+        const j = data.judgment;
         addTimeline(
           `判断: ${j.アクション}`,
-          j.判断理由 ? j.判断理由.slice(0, 60) + '...' : '',
+          j.判断理由 ? j.判断理由.slice(0, 60) + (j.判断理由.length > 60 ? '...' : '') : '',
           j.アクション === 'DONE' ? '#43e97b' : j.アクション === 'REDESIGN' ? '#ff6584' : '#f7971e',
           time, j.アクション
         );
-      }
-      if (data.phase === 'planned' && data.config) {
-        const conf = data.config;
-        let agents = conf.エージェント構成 || [];
-        agentCount = agents.reduce((s, a) => s + (a.数 || 1), 0);
-        document.getElementById('kpiAgents').textContent = agentCount;
-        addTimeline('構成決定', conf.判断理由 ? conf.判断理由.slice(0, 50) : '', '#6c63ff', time);
+      } else {
+        addChatMsg('orchestrator', '🧠 Orchestrator', '⬡', data.message, time);
+        if (data.phase === 'planned' && data.config) {
+          const conf = data.config;
+          // セッションごとに保持
+          if (currentSessionId) sessionAgentConfigs[currentSessionId] = conf;
+          const agents = conf.エージェント構成 || [];
+          // 非表示ロールを除いてカウント
+          agentCount = agents
+            .filter(a => !isHiddenRole(a.役割))
+            .reduce((s, a) => s + (a.数 || 1), 0);
+          document.getElementById('kpiAgents').textContent = agentCount;
+          addTimeline('構成決定', conf.判断理由 ? conf.判断理由.slice(0, 50) : '', '#6c63ff', time);
+        }
       }
       break;
 
     case 'agent_start':
+      if (isHiddenRole(data.role)) return;
       addChatMsg(getRoleClass(data.role), getRoleLabel(data.role), getRoleIcon(data.role), data.message, time);
       break;
 
     case 'agent_done': {
-      const preview = data.output ? data.output.slice(0, 300) : '';
-      addChatMsg(getRoleClass(data.role), getRoleLabel(data.role), getRoleIcon(data.role),
-        `完了 (${data.chars || data.output?.length || '?'}文字)\n\n${preview}${data.output?.length > 300 ? '\n...(省略)' : ''}`,
-        time);
+      if (isHiddenRole(data.role)) return;
+      const fullText = data.output || '';
+      const PREVIEW = 300;
+      const preview = fullText.slice(0, PREVIEW);
+      addExpandableMsg(
+        getRoleClass(data.role), getRoleLabel(data.role), getRoleIcon(data.role),
+        `完了 (${data.chars || fullText.length || '?'}文字)\n\n${preview}`,
+        fullText.length > PREVIEW ? `完了 (${data.chars || fullText.length || '?'}文字)\n\n${fullText}` : null,
+        time
+      );
       break;
     }
 
@@ -822,12 +1234,27 @@ function handleEvent(event) {
       addTimeline(`Iter ${data.iteration} 完了`, `アクション: ${data.action}`, '#5a5a7a', time, data.action);
       break;
 
+    case 'repo_applied': {
+      const ok = data.ok || 0;
+      const total = data.total || 0;
+      addSystemMsg(`📁 ${total}ファイル変更を適用 (成功: ${ok}/${total})`);
+      if (data.results && data.results.length) {
+        const details = data.results.map(r =>
+          `  ${r.ok ? '✓' : '✗'} [${r.action}] ${r.file}${r.error ? ` — ${r.error}` : ''}`
+        ).join('\n');
+        addExpandableMsg('system', 'APPLY RESULTS', '📁', `${ok}/${total} ファイル適用完了`, details, time);
+      }
+      break;
+    }
+
     case 'session_done':
       setStatus('done');
       document.getElementById('kpiScore').textContent = data.quality_history?.slice(-1)[0]?.スコア || '—';
       updateScore(data.quality_history || []);
-      addSystemMsg('✅ 完了！ コードが生成されました。');
-      if (data.final_code) {
+      addSystemMsg(`✅ 完了！${data.task_type ? '　[' + data.task_type + ']' : ''}`);
+      if (data.output_files?.length) {
+        addFileTree(data.output_files, data.output_dir || '');
+      } else if (data.final_code) {
         addCodeBlock(data.final_code.slice(0, 800), data.final_code);
       }
       addTimeline('✅ 完了', `${data.iterations}イテレーション`, '#43e97b', time);
@@ -847,23 +1274,112 @@ function handleEvent(event) {
       setStatus('error');
       addSystemMsg('❌ エラー: ' + data.message);
       addTimeline('❌ エラー', data.message, '#ff6584', time);
-      eventSource.close();
+      if (eventSource) eventSource.close();
       break;
   }
 }
 
-// ==================== UI操作 ====================
-function addChatMsg(roleClass, roleName, icon, text, time) {
+// ==================== オーケストレーター判断の整形表示 ====================
+function addOrchestratorJudgment(j, qualityHistory, time) {
   const area = document.getElementById('chatArea');
   if (area.querySelector('.empty-state')) area.innerHTML = '';
 
+  const actionColor = j.アクション === 'DONE' ? 'var(--done)'
+    : j.アクション === 'REDESIGN' ? 'var(--redesign)'
+    : 'var(--improve)';
+
+  const adoptedHtml = (j.採用するレビュー || []).length
+    ? `<div class="orch-field">
+        <div class="orch-field-label">採用したレビュー</div>
+        <div class="orch-field-value bubble-plain">${escHtml((j.採用するレビュー || []).join('、'))}</div>
+       </div>`
+    : '';
+
+  const rejectedHtml = (j.却下するレビュー || []).length
+    ? `<div class="orch-field">
+        <div class="orch-field-label">却下したレビュー</div>
+        <div class="orch-field-value bubble-plain">${escHtml((j.却下するレビュー || []).map(r => `${r.役割}（${r.理由}）`).join('\n'))}</div>
+       </div>`
+    : '';
+
+  const nextHtml = j.次への指示
+    ? `<div class="orch-field">
+        <div class="orch-field-label">次への指示</div>
+        <div class="orch-field-value bubble-md">${renderMd(j.次への指示)}</div>
+       </div>`
+    : '';
+
+  const latestScore = qualityHistory?.length
+    ? qualityHistory[qualityHistory.length - 1].スコア
+    : j.品質スコア;
+
+  // コピー用テキストを構築
+  const id = _newMsgId();
+  const copyText = [
+    `判断: ${j.アクション || '—'}${latestScore !== undefined ? ` (スコア: ${latestScore})` : ''}`,
+    j.判断理由 ? `\n判断理由:\n${j.判断理由}` : '',
+    (j.採用するレビュー || []).length ? `\n採用: ${j.採用するレビュー.join('、')}` : '',
+    (j.却下するレビュー || []).length ? `\n却下: ${j.却下するレビュー.map(r => `${r.役割}（${r.理由}）`).join('、')}` : '',
+    j.次への指示 ? `\n次への指示:\n${j.次への指示}` : '',
+  ].join('');
+  msgData[id] = { preview: copyText, full: copyText };
+
+  const div = document.createElement('div');
+  div.className = 'chat-msg msg-orchestrator';
+  div.innerHTML = `
+    <div class="chat-avatar">⬡</div>
+    <div class="chat-content">
+      <div class="chat-role-row">
+        <span class="chat-role">🧠 Orchestrator <span style="color:var(--muted);font-weight:400">${time}</span></span>
+        <button class="msg-copy-btn" id="cpbtn_${id}" onclick="copyMsg('${id}')" title="コピー">⎘ コピー</button>
+      </div>
+      <div class="chat-bubble">
+        <div class="orch-judgment">
+          <div class="orch-field">
+            <div class="orch-field-label">判断</div>
+            <div class="orch-field-value">
+              <span style="color:${actionColor};font-weight:700;font-size:0.9rem">${escHtml(j.アクション || '—')}</span>
+              ${latestScore !== undefined ? `<span style="color:var(--muted);font-size:0.72rem;margin-left:8px">スコア: ${latestScore}</span>` : ''}
+            </div>
+          </div>
+          <div class="orch-field">
+            <div class="orch-field-label">判断理由</div>
+            <div class="orch-field-value bubble-md">${renderMd(j.判断理由 || '')}</div>
+          </div>
+          ${adoptedHtml}
+          ${rejectedHtml}
+          ${nextHtml}
+        </div>
+      </div>
+    </div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+// ==================== UI操作 ====================
+function _newMsgId() { return 'mid_' + (++msgCounter); }
+
+function addChatMsg(roleClass, roleName, icon, text, time, isPlain = false) {
+  const area = document.getElementById('chatArea');
+  if (area.querySelector('.empty-state')) area.innerHTML = '';
+
+  const id = _newMsgId();
+  msgData[id] = { preview: text, full: text };
+
   const div = document.createElement('div');
   div.className = `chat-msg msg-${roleClass}`;
+  const bubbleContent = isPlain
+    ? `<div class="bubble-plain">${escHtml(text)}</div>`
+    : `<div class="bubble-md">${renderMd(text)}</div>`;
   div.innerHTML = `
     <div class="chat-avatar">${icon}</div>
     <div class="chat-content">
-      <div class="chat-role">${roleName} <span style="color:var(--muted);font-weight:400">${time}</span></div>
-      <div class="chat-bubble">${escHtml(text)}</div>
+      <div class="chat-role-row">
+        <span class="chat-role">${roleName} <span style="color:var(--muted);font-weight:400">${time}</span></span>
+        <button class="msg-copy-btn" id="cpbtn_${id}" onclick="copyMsg('${id}')" title="コピー">⎘ コピー</button>
+      </div>
+      <div class="chat-bubble">${bubbleContent}</div>
     </div>
   `;
   area.appendChild(div);
@@ -871,26 +1387,156 @@ function addChatMsg(roleClass, roleName, icon, text, time) {
   messageCount++;
 }
 
+// 省略テキスト展開対応版（同一バブル内で展開）
+function addExpandableMsg(roleClass, roleName, icon, previewText, fullText, time) {
+  const area = document.getElementById('chatArea');
+  if (area.querySelector('.empty-state')) area.innerHTML = '';
+
+  const hasMore = !!(fullText && fullText !== previewText);
+  const id = _newMsgId();
+  msgData[id] = { preview: previewText, full: fullText || previewText };
+
+  const expandBtn = hasMore
+    ? `<button class="expand-btn" id="expbtn_${id}" onclick="toggleExpand('${id}')">▼ 続きを表示</button>`
+    : '';
+
+  const div = document.createElement('div');
+  div.className = `chat-msg msg-${roleClass}`;
+  div.innerHTML = `
+    <div class="chat-avatar">${icon}</div>
+    <div class="chat-content">
+      <div class="chat-role-row">
+        <span class="chat-role">${roleName} <span style="color:var(--muted);font-weight:400">${time}</span></span>
+        <button class="msg-copy-btn" id="cpbtn_${id}" onclick="copyMsg('${id}')" title="コピー">⎘ コピー</button>
+      </div>
+      <div class="chat-bubble">
+        <div class="bubble-md" id="bmd_${id}">${renderMd(previewText)}</div>
+        ${expandBtn}
+      </div>
+    </div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+  messageCount++;
+}
+
+function toggleExpand(id) {
+  const btn    = document.getElementById(`expbtn_${id}`);
+  const mdDiv  = document.getElementById(`bmd_${id}`);
+  const isOpen = btn.dataset.expanded === '1';
+  if (isOpen) {
+    mdDiv.innerHTML    = renderMd(msgData[id].preview);
+    btn.textContent    = '▼ 続きを表示';
+    btn.dataset.expanded = '0';
+  } else {
+    mdDiv.innerHTML    = renderMd(msgData[id].full);
+    btn.textContent    = '▲ 折りたたむ';
+    btn.dataset.expanded = '1';
+  }
+}
+
 function addSystemMsg(text) {
   const area = document.getElementById('chatArea');
   if (area.querySelector('.empty-state')) area.innerHTML = '';
+  const id = _newMsgId();
+  msgData[id] = { preview: text, full: text };
   const div = document.createElement('div');
   div.className = 'chat-msg msg-system';
   div.innerHTML = `
     <div class="chat-avatar">·</div>
     <div class="chat-content">
-      <div class="chat-role">SYSTEM</div>
-      <div class="chat-bubble" style="color:var(--muted);font-size:0.72rem">${escHtml(text)}</div>
+      <div class="chat-role-row">
+        <span class="chat-role">SYSTEM</span>
+        <button class="msg-copy-btn" id="cpbtn_${id}" onclick="copyMsg('${id}')" title="コピー">⎘ コピー</button>
+      </div>
+      <div class="chat-bubble" style="color:var(--muted);font-size:0.72rem">
+        <div class="bubble-plain">${escHtml(text)}</div>
+      </div>
     </div>
   `;
   area.appendChild(div);
   area.scrollTop = area.scrollHeight;
 }
 
+// ==================== ファイルツリー ====================
+function addFileTree(files, outputDir) {
+  const area = document.getElementById('chatArea');
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'margin: 4px 0 4px 44px';
+
+  // ディレクトリ区切りを検出してフォルダ行を挿入
+  const renderedPaths = new Set();
+  const rows = [];
+  files.forEach((f, i) => {
+    const parts = f.path.split('/');
+    // 中間ディレクトリを表示
+    for (let d = 1; d < parts.length; d++) {
+      const dirPath = parts.slice(0, d).join('/') + '/';
+      if (!renderedPaths.has(dirPath)) {
+        renderedPaths.add(dirPath);
+        const indent = (d - 1) * 16;
+        rows.push(`<div class="file-tree-item" style="padding-left:${indent + 4}px;color:var(--warn);cursor:default">
+          <span class="file-tree-icon">📁</span>
+          <span>${escHtml(parts[d - 1])}/</span>
+        </div>`);
+      }
+    }
+    const depth = parts.length - 1;
+    const indent = depth * 16;
+    const name = parts[parts.length - 1];
+    const icon = name.endsWith('.py') ? '🐍'
+      : name.endsWith('.md') ? '📝'
+      : name.endsWith('.json') ? '📋'
+      : name.endsWith('.yml') || name.endsWith('.yaml') ? '⚙'
+      : name.endsWith('.html') ? '🌐'
+      : name.endsWith('.js') || name.endsWith('.ts') ? '⚡'
+      : name.endsWith('.css') ? '🎨'
+      : name.endsWith('.sh') ? '🖥'
+      : '📄';
+    rows.push(`<div class="file-tree-item" style="padding-left:${indent + 4}px"
+        onclick="showFile(${JSON.stringify(escHtml(f.path))}, ${JSON.stringify(escHtml(f.content || ''))})">
+      <span class="file-tree-icon">${icon}</span>
+      <span>${escHtml(name)}</span>
+      <span style="color:var(--muted);font-size:0.65rem;margin-left:auto">${(f.content||'').length.toLocaleString()}B</span>
+    </div>`);
+  });
+
+  const dirHtml = outputDir
+    ? `<div style="font-size:0.65rem;color:var(--muted);margin-top:8px;word-break:break-all">📂 ${escHtml(outputDir)}</div>`
+    : '';
+
+  wrapper.innerHTML = `
+    <div class="file-tree-header">生成リポジトリ (${files.length}ファイル)</div>
+    <div class="file-tree">${rows.join('')}</div>
+    ${dirHtml}
+  `;
+  area.appendChild(wrapper);
+  area.scrollTop = area.scrollHeight;
+}
+
+let _currentFileContent = '';
+
+function showFile(pathHtml, contentHtml) {
+  // HTMLエンティティをデコード
+  const decode = (s) => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; };
+  const path = decode(pathHtml);
+  const content = decode(contentHtml);
+  _currentFileContent = content;
+  document.getElementById('fileViewerTitle').textContent = path.split('/').pop();
+  document.getElementById('fileViewerPath').textContent = path;
+  document.getElementById('fileViewerContent').textContent = content;
+  document.getElementById('fileViewerModal').classList.add('active');
+}
+
+async function copyFileContent() {
+  try {
+    await navigator.clipboard.writeText(_currentFileContent);
+  } catch {}
+}
+
 function addCodeBlock(preview, fullCode) {
   const area = document.getElementById('chatArea');
   const sessionId = currentSessionId;
-
   const wrapper = document.createElement('div');
   wrapper.style.cssText = 'margin: 4px 0 4px 44px';
   wrapper.innerHTML = `
@@ -906,7 +1552,6 @@ function addCodeBlock(preview, fullCode) {
 }
 
 async function copyCode(btn, htmlEscapedCode) {
-  // HTMLエンティティをデコードして実際のコードを取得
   const ta = document.createElement('textarea');
   ta.innerHTML = htmlEscapedCode;
   const code = ta.value;
@@ -929,7 +1574,6 @@ async function downloadCode(sessionId) {
 function addTimeline(title, detail, color, time, action) {
   const tl = document.getElementById('timeline');
   if (tl.querySelector('.empty-state')) tl.innerHTML = '';
-
   const div = document.createElement('div');
   div.className = 'tl-item';
   const actionBadge = action ? `<span class="action-badge action-${action}">${action}</span>` : '';
@@ -964,10 +1608,21 @@ function clearTimeline() {
   scoreChart.data.labels = [];
   scoreChart.data.datasets[0].data = [];
   scoreChart.update();
-  document.getElementById('kpiIter').textContent    = '—';
-  document.getElementById('kpiScore').textContent   = '—';
-  document.getElementById('kpiAgents').textContent  = '—';
-  document.getElementById('kpiAction').textContent  = '—';
+  document.getElementById('kpiIter').textContent   = '—';
+  document.getElementById('kpiScore').textContent  = '—';
+  document.getElementById('kpiAgents').textContent = '—';
+  document.getElementById('kpiAction').textContent = '—';
+}
+
+// セッション切り替え時にそのセッションの KPI を復元する
+function restoreKpiFromConfig(sessionId) {
+  const conf = sessionAgentConfigs[sessionId];
+  if (!conf) { document.getElementById('kpiAgents').textContent = '—'; return; }
+  const agents = conf.エージェント構成 || [];
+  const count = agents
+    .filter(a => !isHiddenRole(a.役割))
+    .reduce((s, a) => s + (a.数 || 1), 0);
+  document.getElementById('kpiAgents').textContent = count;
 }
 
 function setStatus(status) {
@@ -1005,21 +1660,63 @@ function renderSessionList(sessions) {
   el.innerHTML = sessions.slice(0, 30).map(s => {
     const active = s.session_id === currentSessionId ? 'active' : '';
     const scores = s.quality_history || [];
-    const pips = Array.from({length: 5}, (_, i) =>
-      `<div class="score-pip ${scores[i] ? 'filled' : ''}"></div>`
-    ).join('');
+    const pips = scores.length
+      ? scores.map(h => {
+          const v = h.スコア || 0;
+          const color = v >= 80 ? 'var(--accent3)' : v >= 50 ? 'var(--accent)' : 'var(--warn)';
+          const height = Math.max(3, Math.round(v / 100 * 8));
+          return `<div class="score-pip" style="height:${height}px;background:${color}" title="Iter${h.イテレーション}: ${v}pt"></div>`;
+        }).join('')
+      : '';
+    const isRunning = s.status === 'running';
     return `
       <div class="session-item ${active}" onclick="loadSession('${escAttr(s.session_id)}')">
-        <div class="session-id">${escHtml(s.session_id)}</div>
-        <div class="session-meta">
-          <span>${s.iterations}iter</span>
-          <span>${scores.length ? scores[scores.length-1].スコア + 'pt' : '—'}</span>
+        <div class="session-info">
+          <div class="session-id">${escHtml(s.session_id)}</div>
+          <div class="session-meta">
+            <span>${s.iterations}iter</span>
+            <span>${scores.length ? scores[scores.length-1].スコア + 'pt' : '—'}</span>
+          </div>
+          <span class="session-status ${s.status}">${s.status}</span>
+          <div class="score-mini">${pips}</div>
         </div>
-        <span class="session-status ${s.status}">${s.status}</span>
-        <div class="score-mini">${pips}</div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+          <button
+            class="session-del-btn"
+            title="${isRunning ? '実行中は削除不可' : '削除'}"
+            onclick="deleteSession(event, '${escAttr(s.session_id)}')"
+            ${isRunning ? 'disabled style="opacity:0.3;cursor:not-allowed"' : ''}
+          >✕</button>
+          ${s.status === 'done' ? `<button
+            class="session-inherit-btn"
+            title="この出力を引き継いで新しい要件を実行"
+            onclick="setBaseSession(event, '${escAttr(s.session_id)}')"
+          >↩ 引き継ぐ</button>` : ''}
+        </div>
       </div>
     `;
   }).join('');
+}
+
+async function deleteSession(e, sessionId) {
+  e.stopPropagation();
+  if (!confirm(`セッション "${sessionId}" を削除しますか？\nログファイルと生成コードも削除されます。`)) return;
+
+  const res = await apiFetch(`/api/sessions/${sessionId}`, { method: 'DELETE' });
+  if (!res) return;
+  const data = await res.json();
+  if (data.error) {
+    alert('削除エラー: ' + data.error);
+    return;
+  }
+
+  if (currentSessionId === sessionId) {
+    currentSessionId = null;
+    clearChat();
+    clearTimeline();
+    setStatus('idle');
+  }
+  loadSessions();
 }
 
 async function loadSession(sessionId) {
@@ -1036,32 +1733,45 @@ async function loadSession(sessionId) {
     const n = iter.イテレーション;
     addSystemMsg(`── イテレーション ${n} ──`);
 
-    (iter.エージェントログ || []).forEach(agent => {
-      const preview = agent.出力 ? agent.出力.slice(0, 200) : '';
+    (iter.エージェントログ || []).filter(agent => !isHiddenRole(agent.役割)).forEach(agent => {
+      const fullText = agent.出力 || '';
+      const PREVIEW = 300;
+      const preview = fullText.slice(0, PREVIEW);
       const badge = agent.採用
         ? '<span class="badge badge-adopted">✓ 採用</span>'
         : `<span class="badge badge-rejected">✗ 却下: ${escHtml(agent['採用/却下の理由'] || '')}</span>`;
 
-      addChatMsg(
+      addExpandableMsg(
         getRoleClass(agent.役割),
         agent.役割 + badge,
         getRoleIcon(agent.役割),
-        preview + (agent.出力?.length > 200 ? '\n...(省略)' : ''),
+        preview,
+        fullText.length > PREVIEW ? fullText : null,
         ''
       );
     });
 
     const j = iter['オーケストレーター判断'];
     if (j) {
-      addChatMsg('orchestrator', '🧠 Orchestrator', '⬡',
-        `アクション: ${j.アクション}\n理由: ${j.判断理由 || ''}\n次への指示: ${j.次への指示 || ''}`, '');
+      addOrchestratorJudgment(j, null, '');
       addTimeline(`Iter ${n}: ${j.アクション}`, j.判断理由?.slice(0,50) || '', '#6c63ff', '', j.アクション);
     }
   });
 
-  if (data.final_code) {
+  if (data.output_files?.length) {
+    // output_dir は API から別途取得
+    apiFetch(`/api/sessions/${sessionId}/repo`).then(r => r?.json()).then(info => {
+      addFileTree(data.output_files, info?.output_dir || '');
+    });
+  } else if (data.final_code) {
     addCodeBlock(data.final_code.slice(0, 800), data.final_code);
   }
+
+  // セッションレベルに保存された agent_config を復元
+  if (data.agent_config) {
+    sessionAgentConfigs[sessionId] = data.agent_config;
+  }
+  restoreKpiFromConfig(sessionId);
 
   updateScore(data.quality_history || []);
   document.getElementById('kpiIter').textContent = iters.length;
@@ -1074,22 +1784,82 @@ async function loadSession(sessionId) {
   });
 }
 
+// ==================== セーフティ上限 ====================
+async function saveMaxIter(val) {
+  const v = parseInt(val, 10);
+  if (!v || v < 1) return;
+  const res = await apiFetch('/api/settings', {
+    method: 'PUT',
+    body: JSON.stringify({ max_iterations: v }),
+  });
+  if (res?.ok) {
+    const data = await res.json();
+    document.getElementById('maxIterInput').value = data.max_iterations;
+  }
+}
+
+// ==================== 新規セッション ====================
+function newSession() {
+  if (eventSource) { eventSource.close(); eventSource = null; }
+  currentSessionId = null;
+  clearChat();
+  clearTimeline();
+  setStatus('idle');
+  document.getElementById('reqInput').value = '';
+  document.getElementById('reqInput').focus();
+  clearBaseSession();
+  // セッション一覧のアクティブ選択を外す
+  document.querySelectorAll('.session-item').forEach(el => el.classList.remove('active'));
+}
+
+// ==================== 引き継ぎモード ====================
+let baseSessionId = null;
+
+function setBaseSession(e, sessionId) {
+  e.stopPropagation();
+  baseSessionId = sessionId;
+  document.getElementById('inheritLabel').textContent = sessionId;
+  document.getElementById('inheritBar').classList.add('active');
+  // 新規セッション状態にして入力フォーカス
+  newSession();
+  baseSessionId = sessionId; // newSession がクリアするので再セット
+  document.getElementById('inheritBar').classList.add('active');
+  document.getElementById('inheritLabel').textContent = sessionId;
+  document.getElementById('reqInput').placeholder = '追加する要件を入力（前回の出力を引き継ぎます）...';
+}
+
+function clearBaseSession() {
+  baseSessionId = null;
+  document.getElementById('inheritBar').classList.remove('active');
+  document.getElementById('inheritLabel').textContent = '';
+  document.getElementById('reqInput').placeholder = '例: ユーザー認証付きのREST APIサーバーを作成してください。JWT認証・PostgreSQL連携・エラーハンドリング含む。';
+}
+
 // ==================== 実行 / 停止 ====================
 async function startRun() {
   const req = document.getElementById('reqInput').value.trim();
   if (!req) return;
 
+  const payload = { requirement: req };
+  if (baseSessionId) payload.base_session_id = baseSessionId;
+
   const res = await apiFetch('/api/run', {
     method: 'POST',
-    body: JSON.stringify({ requirement: req }),
+    body: JSON.stringify(payload),
   });
   if (!res) return;
 
-  const { session_id } = await res.json();
-  currentSessionId = session_id;
+  const body = await res.json();
+  if (body.error) { addSystemMsg('❌ ' + body.error); return; }
 
+  if (baseSessionId) {
+    addSystemMsg(`📎 セッション ${baseSessionId} の出力を引き継いで実行します`);
+    clearBaseSession();
+  }
+
+  currentSessionId = body.session_id;
   setStatus('running');
-  connectSSE(session_id);
+  connectSSE(body.session_id);
   loadSessions();
 }
 
@@ -1103,11 +1873,17 @@ async function stopRun() {
 }
 
 // ==================== プロンプト管理 ====================
+async function fetchPrompts() {
+  const res = await fetch('/api/prompts');
+  if (!res.ok) return null;
+  cachedPrompts = await res.json();
+  return cachedPrompts;
+}
+
 async function openPromptModal() {
   document.getElementById('promptModal').classList.add('active');
-  const res = await fetch('/api/prompts');
-  if (!res.ok) return;
-  const data = await res.json();
+  const data = await fetchPrompts();
+  if (!data) return;
 
   const container = document.getElementById('promptFields');
   container.innerHTML = Object.values(data).map(p => `
@@ -1131,6 +1907,7 @@ async function savePrompts() {
     body: JSON.stringify(data),
   });
   if (res && res.ok) {
+    cachedPrompts = null;
     closeModal('promptModal');
     addSystemMsg('⚙ プロンプトを保存しました。');
   }
@@ -1140,6 +1917,7 @@ async function resetPrompts() {
   if (!confirm('プロンプトをデフォルトに戻しますか？')) return;
   const res = await apiFetch('/api/prompts/reset', { method: 'POST' });
   if (res && res.ok) {
+    cachedPrompts = null;
     closeModal('promptModal');
     addSystemMsg('⚙ プロンプトをデフォルトにリセットしました。');
   }
@@ -1149,11 +1927,134 @@ function closeModal(id) {
   document.getElementById(id).classList.remove('active');
 }
 
+// ==================== エージェント情報モーダル ====================
+async function openAgentModal() {
+  document.getElementById('agentModal').classList.add('active');
+
+  const prompts = cachedPrompts || await fetchPrompts();
+  const body = document.getElementById('agentModalBody');
+
+  // 現在表示中のセッションの設定を使う
+  const conf = currentSessionId ? sessionAgentConfigs[currentSessionId] : null;
+
+  if (!conf) {
+    body.innerHTML = `<div class="agent-summary" style="color:var(--muted)">
+      ${currentSessionId
+        ? 'このセッションのエージェント構成情報がありません。'
+        : 'セッションを選択または実行するとエージェント構成が表示されます。'}
+    </div>`;
+    return;
+  }
+  // セッションで定義されたエージェントのみ（内部エージェントはここには含まれない）
+  const agents = conf.エージェント構成 || [];
+  const total = agents.reduce((s, a) => s + (a.数 || 1), 0);
+
+  let html = `
+    <div class="agent-summary">
+      合計 <strong style="color:var(--accent)">${total}</strong> エージェント構成
+      ${conf.重点観点 ? `<br><span style="color:var(--muted)">重点観点: ${escHtml(conf.重点観点)}</span>` : ''}
+    </div>
+    <div class="agent-roster">
+  `;
+
+  agents.forEach((agent, idx) => {
+    const role = agent.役割 || '不明';
+    const num  = agent.数 || 1;
+    const perspectives = agent.観点;
+    const perspList = Array.isArray(perspectives) ? perspectives : perspectives ? [perspectives] : [];
+
+    const icon = getRoleIcon(role);
+    const colorClass = getRoleClass(role);
+    const bgColor = {
+      design: 'rgba(67,233,123,0.15)',
+      implement: 'rgba(247,151,30,0.15)',
+      review: 'rgba(255,101,132,0.15)',
+      improve: 'rgba(67,233,123,0.12)',
+      orchestrator: 'rgba(108,99,255,0.2)',
+    }[colorClass] || 'rgba(90,90,122,0.2)';
+
+    // この役割に対応するプロンプトキーを探す
+    const promptKey = getPromptKeyForRole(role);
+    const promptVal = prompts && promptKey ? (prompts[promptKey]?.value || '') : '';
+
+    const perspHtml = perspList.length
+      ? perspList.map(p => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:1px 7px;border-radius:3px;background:rgba(108,99,255,0.12);color:var(--accent);font-size:0.65rem">${escHtml(p)}</span>`).join('')
+      : '';
+
+    html += `
+      <div class="agent-card" id="acard_${idx}">
+        <div class="agent-card-header" onclick="toggleAgentCard(${idx})">
+          <div class="agent-card-icon" style="background:${bgColor}">${icon}</div>
+          <div class="agent-card-info">
+            <div class="agent-card-name">${escHtml(role)} ${num > 1 ? `<span style="color:var(--muted);font-size:0.7rem">×${num}</span>` : ''}</div>
+            <div class="agent-card-perspective">${perspHtml || '<span style="color:var(--muted)">観点なし</span>'}</div>
+          </div>
+          <div class="agent-card-toggle">▼</div>
+        </div>
+        <div class="agent-card-body">
+          ${promptVal ? `
+            <div class="agent-prompt-label">システムプロンプト</div>
+            <div class="agent-prompt-text">${escHtml(promptVal)}</div>
+          ` : `<div style="font-size:0.72rem;color:var(--muted);padding-top:8px">システムプロンプトが取得できませんでした。</div>`}
+        </div>
+      </div>
+    `;
+  });
+
+  html += '</div>';
+  body.innerHTML = html;
+}
+
+function toggleAgentCard(idx) {
+  const card = document.getElementById(`acard_${idx}`);
+  card.classList.toggle('open');
+}
+
+function getPromptKeyForRole(role) {
+  if (!role) return null;
+  if (role.includes('設計') || role.includes('計画')) return 'design';
+  if (role.includes('実装') || role.includes('ファイル編集')) return 'implement';
+  if (role.includes('レビュ')) return 'reviewer';
+  if (role.includes('改善')) return 'improve';
+  return null;
+}
+
+function renderAgentPromptList(container, prompts) {
+  const div = document.createElement('div');
+  div.innerHTML = '<div class="agent-roster">' +
+    Object.values(prompts).map((p, idx) => `
+      <div class="agent-card" id="pcardAll_${idx}">
+        <div class="agent-card-header" onclick="toggleAgentCard2(${idx})">
+          <div class="agent-card-icon" style="background:rgba(90,90,122,0.2)">⚙</div>
+          <div class="agent-card-info">
+            <div class="agent-card-name">${escHtml(p.display_name)}</div>
+            <div class="agent-card-perspective" style="color:var(--accent);font-size:0.6rem">${p.is_custom ? 'カスタム' : 'デフォルト'}</div>
+          </div>
+          <div class="agent-card-toggle" id="ptoggle_${idx}">▼</div>
+        </div>
+        <div class="agent-card-body" id="pbody_${idx}" style="display:none">
+          <div class="agent-prompt-label">システムプロンプト</div>
+          <div class="agent-prompt-text">${escHtml(p.value)}</div>
+        </div>
+      </div>
+    `).join('') +
+  '</div>';
+  container.appendChild(div);
+}
+
+function toggleAgentCard2(idx) {
+  const body = document.getElementById(`pbody_${idx}`);
+  const toggle = document.getElementById(`ptoggle_${idx}`);
+  const open = body.style.display !== 'none';
+  body.style.display = open ? 'none' : 'block';
+  toggle.style.transform = open ? '' : 'rotate(180deg)';
+}
+
 // ==================== ヘルパー ====================
 function getRoleClass(role) {
   if (!role) return 'system';
-  if (role.includes('設計')) return 'design';
-  if (role.includes('実装')) return 'implement';
+  if (role.includes('設計') || role.includes('計画') || role.includes('探索')) return 'design';
+  if (role.includes('実装') || role.includes('ファイル編集')) return 'implement';
   if (role.includes('レビュ')) return 'review';
   if (role.includes('改善')) return 'improve';
   if (role.includes('静的解析')) return 'analysis';
@@ -1166,7 +2067,9 @@ function getRoleLabel(role) { return role || 'System'; }
 function getRoleIcon(role) {
   if (!role) return '·';
   if (role.includes('設計')) return '📐';
-  if (role.includes('実装')) return '💻';
+  if (role.includes('計画')) return '📋';
+  if (role.includes('探索')) return '🔭';
+  if (role.includes('実装') || role.includes('ファイル編集')) return '💻';
   if (role.includes('レビュ')) return '🔍';
   if (role.includes('改善')) return '🔧';
   if (role.includes('静的解析')) return '🔬';
@@ -1179,17 +2082,19 @@ function escHtml(str) {
 }
 
 function escAttr(str) {
-  // onclick属性などに埋め込む場合はシングルクォートもエスケープ
   return String(str ?? '').replace(/'/g, "\\'");
 }
 
 // ==================== 初期化 ====================
 initChart();
+initMarked();
 updateAuthIndicator();
 
-// サーバー情報を取得して UI に反映
 fetch('/api/info').then(r => r.json()).then(info => {
   document.getElementById('headerMeta').textContent = `${info.provider} / ${info.model}`;
+  if (info.max_iterations) {
+    document.getElementById('maxIterInput').value = info.max_iterations;
+  }
   if (info.auth_required && !apiKey) {
     openAuthModal();
   }
